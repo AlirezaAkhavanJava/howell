@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#e8e8e5" />
+    <title>Taskspace — Daily system</title>
+    <link rel="stylesheet" href="main.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">T.</span><span>Taskspace</span>
+        </div>
+        <nav class="navigation" aria-label="Main navigation">
+          <span class="nav-label">WORKSPACE</span>
+          <a class="nav-item active" href="#overview"
+            >◫ <span>Overview</span></a
+          >
+          <a class="nav-item" href="#today">☷ <span>Today's tasks</span></a>
+          <a class="nav-item" href="#insights">⌁ <span>Insights</span></a>
+          <span class="nav-label">ORGANIZE</span>
+          <a class="nav-item" href="#today" data-filter="Work"
+            ><i class="category-dot work"></i><span>Work</span></a
+          >
+          <a class="nav-item" href="#today" data-filter="Learning"
+            ><i class="category-dot learning"></i><span>Learning</span></a
+          >
+          <a class="nav-item" href="#today" data-filter="Personal"
+            ><i class="category-dot personal"></i><span>Personal</span></a
+          >
+        </nav>
+        <button id="add-task" class="add-task-button" type="button">
+          <span>＋</span> Add task
+        </button>
+        <div class="sidebar-footer">
+          <span>PERSONAL WORKSPACE</span><span>Version 2.0</span>
+        </div>
+      </aside>
+
+      <main class="main-content" id="overview">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">WORKSPACE</p>
+            <h1>Overview</h1>
+          </div>
+          <div class="clock-block">
+            <span id="clock" class="clock">--:--:--</span>
+            <span id="clock-zone" class="clock-zone">Local time</span>
+            <span id="current-date" class="current-date"></span>
+          </div>
+        </header>
+
+        <section class="welcome-section">
+          <div>
+            <p class="eyebrow">DAILY CONTROL</p>
+            <h2>Make the hours count.</h2>
+            <p class="secondary-text">
+              A clear view of planned work, actual effort, and what remains.
+            </p>
+          </div>
+          <div class="day-progress">
+            <span class="eyebrow">DAY ELAPSED</span
+            ><strong id="day-elapsed">--%</strong>
+            <div class="progress-track">
+              <div id="day-progress-fill" class="progress-fill"></div>
+            </div>
+          </div>
+        </section>
+
+        <section class="overview-grid" aria-label="Daily overview">
+          <article class="stat-card">
+            <span class="stat-label">PLANNED TASKS</span
+            ><strong id="planned-count">0</strong
+            ><span class="secondary-text" id="planned-caption"
+              >No tasks scheduled</span
+            >
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">COMPLETED</span
+            ><strong id="completed-count">0</strong
+            ><span class="secondary-text" id="completed-caption"
+              >0% completion rate</span
+            >
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">FOCUSED TODAY</span
+            ><strong id="focused-time">0m</strong
+            ><span class="secondary-text">Actual time logged today</span>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">TIME BUDGET LEFT</span
+            ><strong id="budget-left">24h</strong
+            ><span class="secondary-text" id="budget-caption"
+              >Of your daily work budget</span
+            >
+          </article>
+        </section>
+
+        <section class="dashboard-grid">
+          <article class="panel budget-panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">TIME ALLOCATION</p>
+                <h2>Today's overview</h2>
+              </div>
+              <span class="muted-label">Actual effort</span>
+            </div>
+            <div class="donut-layout">
+              <div class="donut" id="effort-donut">
+                <div class="donut-center">
+                  <strong id="donut-total">0h</strong><span>logged</span>
+                </div>
+              </div>
+              <div class="legend">
+                <div>
+                  <i class="legend-dot done"></i><span>Completed</span
+                  ><strong id="legend-completed">0m</strong>
+                </div>
+                <div>
+                  <i class="legend-dot active-dot"></i><span>In progress</span
+                  ><strong id="legend-progress">0m</strong>
+                </div>
+                <div>
+                  <i class="legend-dot remaining"></i><span>Unallocated</span
+                  ><strong id="legend-remaining">24h</strong>
+                </div>
+              </div>
+            </div>
+            <p class="panel-note">
+              The day budget is based on your configured daily work hours. The
+              donut compares logged effort with that budget.
+            </p>
+          </article>
+          <article class="panel">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">CAPACITY</p>
+                <h2>Daily time budget</h2>
+              </div>
+            </div>
+            <div class="budget-number">
+              <strong id="budget-big">8h 00m</strong
+              ><span class="secondary-text">planned work capacity</span>
+            </div>
+            <div class="budget-row">
+              <span>Logged</span><strong id="budget-used">0m</strong>
+            </div>
+            <div class="progress-track large">
+              <div id="budget-fill" class="progress-fill"></div>
+            </div>
+            <div class="budget-row">
+              <span>Remaining work time</span
+              ><strong id="budget-remain-inline">8h 00m</strong>
+            </div>
+            <p class="panel-note">
+              This is a work-time budget, not the time left until midnight.
+              Change the daily capacity in task settings.
+            </p>
+          </article>
+        </section>
+
+        <section class="tasks-section" id="today">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">YOUR SCHEDULE</p>
+              <h2>Today's tasks</h2>
+            </div>
+            <span id="task-count" class="task-count">0 TASKS</span>
+          </div>
+          <div id="task-list" class="task-list">
+            <div class="empty-state">
+              No tasks yet. Add a task to start building your schedule.
+            </div>
+          </div>
+        </section>
+
+        <section class="insights-section" id="insights">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">CONSISTENCY & PERFORMANCE</p>
+              <h2>Task insights</h2>
+            </div>
+            <span class="muted-label">Last 7 days</span>
+          </div>
+          <div id="insights-list" class="insights-list">
+            <div class="empty-state">
+              Add a task and log time to see your trends.
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <aside class="right-rail">
+        <div class="rail-header">
+          <p class="eyebrow">AT A GLANCE</p>
+          <h2>Today</h2>
+          <p id="rail-date" class="secondary-text"></p>
+        </div>
+        <section class="rail-section">
+          <p class="rail-label">NEXT DEADLINE</p>
+          <strong id="next-deadline" class="rail-number">—</strong>
+          <p id="next-deadline-name" class="secondary-text">
+            No upcoming deadline today
+          </p>
+        </section>
+        <section class="rail-section">
+          <p class="rail-label">UP NEXT</p>
+          <div id="upcoming-list" class="upcoming-list">
+            <p class="secondary-text">Nothing scheduled.</p>
+          </div>
+        </section>
+        <section class="rail-section">
+          <p class="rail-label">DAILY CAPACITY</p>
+          <strong id="rail-capacity" class="rail-number">8h</strong>
+          <p class="secondary-text">Configured work target</p>
+        </section>
+        <button id="theme-toggle" class="theme-toggle" type="button">
+          Dark mode
+        </button>
+      </aside>
+    </div>
+
+    <dialog id="task-dialog" class="task-dialog">
+      <form id="task-form" class="task-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">TASK CONFIGURATION</p>
+            <h2 id="form-title">Create a task</h2>
+          </div>
+          <button
+            type="button"
+            id="close-dialog"
+            class="icon-button"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="form-grid">
+          <label class="field span-2"
+            >Task name<input
+              name="title"
+              required
+              maxlength="90"
+              placeholder="e.g. Spring Boot study"
+          /></label>
+          <label class="field"
+            >Category<select name="category">
+              <option>Learning</option>
+              <option>Work</option>
+              <option>Personal</option>
+              <option>Other</option>
+            </select></label
+          >
+          <label class="field"
+            >Priority<select name="priority">
+              <option value="normal">Normal</option>
+              <option value="important">Important</option>
+              <option value="critical">Critical</option>
+            </select></label
+          >
+          <label class="field"
+            >Repeat<select name="repeat">
+              <option value="none">Does not repeat</option>
+              <option value="daily">Every day</option>
+              <option value="weekdays">Weekdays</option>
+              <option value="weekly">Every week</option>
+            </select></label
+          >
+          <label class="field"
+            >Daily target (minutes)<input
+              name="targetMinutes"
+              type="number"
+              min="0"
+              max="1440"
+              value="120"
+              required
+          /></label>
+          <label class="field"
+            >Daily work capacity (hours)<input
+              name="dailyHours"
+              type="number"
+              min="1"
+              max="24"
+              value="8"
+              required
+          /></label>
+          <label class="field"
+            >Start date<input name="startDate" type="date" required
+          /></label>
+          <label class="field"
+            >Target ending date<input name="endDate" type="date"
+          /></label>
+          <label class="field"
+            >Starting time<input name="startTime" type="time"
+          /></label>
+          <label class="field"
+            >Ending time<input name="endTime" type="time"
+          /></label>
+          <label class="field"
+            >Due date<input name="dueDate" type="date"
+          /></label>
+          <label class="field"
+            >Due time<input name="dueTime" type="time"
+          /></label>
+          <label class="field span-2"
+            >Definition of done<textarea
+              name="target"
+              rows="2"
+              maxlength="300"
+              placeholder="What measurable outcome means this task is complete?"
+            ></textarea>
+          </label>
+          <label class="field span-2"
+            >Notes<textarea
+              name="notes"
+              rows="2"
+              maxlength="600"
+              placeholder="Context, resources, or constraints (optional)"
+            ></textarea>
+          </label>
+        </div>
+        <div class="form-options">
+          <label class="check-field"
+            ><input type="checkbox" name="mandatory" /> Mandatory task</label
+          ><label class="check-field"
+            ><input type="checkbox" name="important" /> Track performance charts
+            (important)</label
+          >
+        </div>
+        <p class="form-hint">
+          Targets are planned effort, not a pass/fail judgment. Log actual
+          minutes each day; over-target work is retained rather than capped.
+        </p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-task" class="secondary-button">
+            Cancel</button
+          ><button type="submit" class="primary-button">Save task</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="log-dialog" class="small-dialog">
+      <form id="log-form" class="task-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">ACTUAL EFFORT</p>
+            <h2>Log work session</h2>
+          </div>
+          <button type="button" id="close-log" class="icon-button">×</button>
+        </div>
+        <input type="hidden" name="taskId" />
+        <label class="field"
+          >Minutes worked<input
+            name="minutes"
+            type="number"
+            min="1"
+            max="1440"
+            value="30"
+            required
+        /></label>
+        <label class="field"
+          >Date<input name="date" type="date" required
+        /></label>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-log" class="secondary-button">
+            Cancel</button
+          ><button type="submit" class="primary-button">Save session</button>
+        </div>
+      </form>
+    </dialog>
+    <script src="main.js"></script>
+  </body>
+</html>

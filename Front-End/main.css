@@ -1,0 +1,661 @@
+/* =========================================
+   1. RESET
+========================================= */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+
+  scrollbar-width: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}
+
+body {
+  font-family: Inter, "Segoe UI", sans-serif;
+  min-height: 100vh;
+}
+
+/* =========================================
+   2. COLOR VARIABLES
+========================================= */
+
+:root {
+  color-scheme: light;
+
+  --bg-color: #dcdcd9;
+  --surface-color: #e5e5e2;
+  --surface-raised: #ebebe8;
+
+  --text-color: #454644;
+  --secondary-text: #858681;
+
+  --border-color: #c9c9c6;
+  --accent-color: #777875;
+
+  --button-color: #d0d0cd;
+  --button-text: #454644;
+
+  --hover-color: #d2d2cf;
+
+  --completed-color: #888983;
+  --pending-color: #a3a39e;
+}
+
+.dark-mode {
+  color-scheme: dark;
+
+  --bg-color: #242525;
+  --surface-color: #2d2e2e;
+  --surface-raised: #353636;
+
+  --text-color: #c5c5c1;
+  --secondary-text: #898a86;
+
+  --border-color: #414242;
+  --accent-color: #b0b1ac;
+
+  --button-color: #353636;
+  --button-text: #c5c5c1;
+
+  --hover-color: #3a3b3b;
+
+  --completed-color: #92938d;
+  --pending-color: #666762;
+}
+
+/* =========================================
+   3. GLOBAL
+========================================= */
+
+body {
+  background-color: var(--bg-color);
+  color: var(--text-color);
+
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+button {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+h1,
+h2,
+h3 {
+  font-weight: 550;
+  letter-spacing: -0.5px;
+}
+
+.secondary-text {
+  color: var(--secondary-text);
+}
+
+.eyebrow {
+  color: var(--secondary-text);
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 1.5px;
+}
+
+/* =========================================
+   4. APPLICATION LAYOUT
+========================================= */
+
+.app-container {
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) 260px;
+
+  min-height: 100vh;
+}
+
+/* =========================================
+   5. SIDEBAR
+========================================= */
+
+.sidebar {
+  background-color: var(--surface-color);
+  border-right: 1px solid var(--border-color);
+
+  min-height: 100vh;
+
+  padding: 28px 18px;
+
+  display: flex;
+  flex-direction: column;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  font-size: 17px;
+  font-weight: 650;
+
+  padding: 0 10px;
+  margin-bottom: 55px;
+}
+
+.brand-mark {
+  display: grid;
+  place-items: center;
+
+  width: 32px;
+  height: 32px;
+
+  background-color: var(--text-color);
+  color: var(--surface-color);
+
+  border-radius: 7px;
+  font-weight: 700;
+}
+
+.navigation {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.nav-label {
+  font-size: 10px;
+  font-weight: 650;
+  letter-spacing: 1.3px;
+
+  color: var(--secondary-text);
+
+  margin: 20px 10px 10px;
+}
+
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+
+  padding: 11px 12px;
+
+  border-radius: 5px;
+
+  color: var(--secondary-text);
+  font-size: 13px;
+
+  transition: background-color 0.2s;
+}
+
+.nav-item:hover {
+  background-color: var(--hover-color);
+}
+
+.nav-item.active {
+  background-color: var(--hover-color);
+  color: var(--text-color);
+  font-weight: 600;
+}
+
+.category-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.personal {
+  background: #92938d;
+}
+.work {
+  background: #777875;
+}
+.learning {
+  background: #a3a39e;
+}
+.other {
+  background: #b4b4ae;
+}
+
+.sidebar-footer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+
+  margin-top: auto;
+  padding: 15px 10px 0;
+
+  border-top: 1px solid var(--border-color);
+
+  font-size: 10px;
+  color: var(--secondary-text);
+}
+
+/* =========================================
+   6. MAIN CONTENT
+========================================= */
+
+.main-content {
+  min-width: 0;
+  padding: 38px 42px 100px;
+}
+
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 45px;
+}
+
+.topbar h1 {
+  font-size: 28px;
+  margin-top: 7px;
+}
+
+.current-date {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+
+  font-size: 12px;
+}
+
+/* =========================================
+   7. WELCOME SECTION
+========================================= */
+
+.welcome-section {
+  padding: 28px 0;
+  margin-bottom: 25px;
+
+  border-bottom: 1px solid var(--border-color);
+}
+
+.welcome-section h2 {
+  font-size: clamp(20px, 3vw, 27px);
+  margin: 12px 0 9px;
+}
+
+.welcome-section p:last-child {
+  font-size: 13px;
+}
+
+/* =========================================
+   8. STATISTICS
+========================================= */
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+
+  margin-bottom: 50px;
+}
+
+.stat-card {
+  background-color: var(--surface-color);
+  border: 1px solid var(--border-color);
+
+  border-radius: 7px;
+  padding: 18px;
+
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+
+  min-width: 0;
+}
+
+.stat-label {
+  color: var(--secondary-text);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 1px;
+}
+
+.stat-card strong {
+  font-size: 27px;
+  font-weight: 550;
+}
+
+.stat-card .secondary-text {
+  font-size: 11px;
+}
+
+.progress-track {
+  width: 100%;
+  height: 4px;
+
+  background-color: var(--border-color);
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.progress-fill {
+  height: 100%;
+  width: 42%;
+
+  background-color: var(--accent-color);
+  border-radius: inherit;
+}
+
+/* =========================================
+   9. TASKS
+========================================= */
+
+.tasks-section {
+  margin-bottom: 45px;
+}
+
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+
+  margin-bottom: 20px;
+}
+
+.section-header h2 {
+  font-size: 19px;
+  margin-top: 8px;
+}
+
+.task-count {
+  color: var(--secondary-text);
+  font-size: 10px;
+  letter-spacing: 1px;
+}
+
+.task-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.task-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+
+  padding: 19px 14px;
+
+  border-bottom: 1px solid var(--border-color);
+
+  transition: background-color 0.2s;
+}
+
+.task-row:first-child {
+  border-top: 1px solid var(--border-color);
+}
+
+.task-row:hover {
+  background-color: var(--hover-color);
+}
+
+.task-status {
+  width: 17px;
+  height: 17px;
+
+  border: 1px solid var(--pending-color);
+  border-radius: 50%;
+
+  flex-shrink: 0;
+
+  display: grid;
+  place-items: center;
+
+  font-size: 10px;
+}
+
+.completed .task-status {
+  background-color: var(--completed-color);
+  border-color: var(--completed-color);
+  color: var(--surface-color);
+}
+
+.task-information {
+  flex: 1;
+  min-width: 0;
+}
+
+.task-information h3 {
+  font-size: 13px;
+  margin-bottom: 6px;
+}
+
+.task-information p {
+  color: var(--secondary-text);
+  font-size: 11px;
+}
+
+.completed .task-information h3 {
+  color: var(--secondary-text);
+  text-decoration: line-through;
+}
+
+.task-badge {
+  font-size: 10px;
+  color: var(--secondary-text);
+
+  padding: 5px 9px;
+
+  background-color: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+}
+
+/* =========================================
+   10. BOTTOM INFORMATION
+========================================= */
+
+.information-card {
+  padding: 22px;
+
+  background-color: var(--surface-color);
+  border: 1px solid var(--border-color);
+  border-radius: 7px;
+}
+
+.information-card h2 {
+  font-size: 16px;
+  margin: 12px 0 8px;
+}
+
+.information-card p:last-child {
+  font-size: 12px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   11. RIGHT RAIL
+========================================= */
+
+.right-rail {
+  background-color: var(--surface-color);
+  border-left: 1px solid var(--border-color);
+
+  padding: 38px 22px;
+}
+
+.rail-header {
+  margin-bottom: 35px;
+}
+
+.rail-header h2 {
+  font-size: 20px;
+  margin-top: 10px;
+}
+
+.rail-section {
+  padding: 22px 0;
+  border-top: 1px solid var(--border-color);
+}
+
+.rail-label {
+  color: var(--secondary-text);
+  font-size: 9px;
+  font-weight: 650;
+  letter-spacing: 1.2px;
+
+  margin-bottom: 15px;
+}
+
+.rail-number {
+  display: block;
+  font-size: 32px;
+  font-weight: 550;
+  margin-bottom: 7px;
+}
+
+.rail-section .secondary-text {
+  font-size: 11px;
+  line-height: 1.7;
+}
+
+.upcoming-item {
+  display: flex;
+  gap: 12px;
+
+  padding: 13px 0;
+
+  border-bottom: 1px solid var(--border-color);
+}
+
+.upcoming-time {
+  font-size: 11px;
+  color: var(--secondary-text);
+  padding-top: 2px;
+}
+
+.upcoming-item strong {
+  font-size: 11px;
+  font-weight: 550;
+}
+
+/* =========================================
+   12. FIXED CONTROLS
+========================================= */
+
+#add-task,
+#theme-toggle {
+  position: fixed;
+  bottom: 20px;
+  z-index: 1000;
+
+  border: 1px solid var(--border-color);
+  border-radius: 6px;
+
+  background-color: var(--surface-raised);
+  color: var(--text-color);
+
+  cursor: pointer;
+
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+#add-task:hover,
+#theme-toggle:hover {
+  background-color: var(--hover-color);
+}
+
+#add-task {
+  left: 20px;
+
+  width: 46px;
+  height: 46px;
+
+  font-size: 25px;
+}
+
+#theme-toggle {
+  right: 20px;
+
+  padding: 12px 16px;
+
+  font-size: 11px;
+}
+
+/* =========================================
+   13. RESPONSIVE
+========================================= */
+
+@media (max-width: 1100px) {
+  .app-container {
+    grid-template-columns: 190px minmax(0, 1fr);
+  }
+
+  .right-rail {
+    display: none;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 650px) {
+  .app-container {
+    grid-template-columns: 1fr;
+  }
+
+  .sidebar {
+    min-height: auto;
+    padding: 15px;
+
+    border-right: none;
+    border-bottom: 1px solid var(--border-color);
+  }
+
+  .brand {
+    margin-bottom: 15px;
+  }
+
+  .navigation {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+
+  .nav-label {
+    display: none;
+  }
+
+  .nav-item {
+    padding: 9px;
+    font-size: 11px;
+  }
+
+  .sidebar-footer {
+    display: none;
+  }
+
+  .main-content {
+    padding: 25px 18px 100px;
+  }
+
+  .topbar {
+    margin-bottom: 25px;
+  }
+
+  .stats-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .stat-card {
+    padding: 14px;
+  }
+
+  .task-row {
+    gap: 10px;
+    padding: 16px 8px;
+  }
+
+  .task-badge {
+    font-size: 9px;
+  }
+}
