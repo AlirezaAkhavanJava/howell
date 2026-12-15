@@ -1,162 +1,598 @@
 <!doctype html>
 <html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="theme-color" content="#e8e8e5">
-  <title>Taskspace — Daily system</title>
-  <link rel="stylesheet" href="main.css">
-</head>
-<body>
-<div class="app-container">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#f4f5f7" />
+    <title>Howell — Daily system</title>
+    <link rel="stylesheet" href="main.css" />
+  </head>
+  <body>
+    <div class="app-container">
+      <aside class="sidebar">
+        <div class="brand">
+          <span class="brand-mark">H.</span><span>Howell</span>
+        </div>
+        <nav class="navigation" aria-label="Main navigation">
+          <span class="nav-label">WORKSPACE</span>
+          <a class="nav-item active" href="#overview"
+            ><i data-lucide="layout-dashboard"></i><span>Overview</span></a
+          >
+          <a class="nav-item" href="#today"
+            ><i data-lucide="list-checks"></i><span>Today's tasks</span></a
+          >
+          <a class="nav-item" href="#insights"
+            ><i data-lucide="chart-no-axes-combined"></i
+            ><span>Insights</span></a
+          >
+          <span class="nav-label">ORGANIZE</span>
+          <a class="nav-item" href="#today" data-filter="Work"
+            ><i class="category-dot work"></i><span>Work</span></a
+          >
+          <a class="nav-item" href="#today" data-filter="Learning"
+            ><i class="category-dot learning"></i><span>Learning</span></a
+          >
+          <a class="nav-item" href="#today" data-filter="Personal"
+            ><i class="category-dot personal"></i><span>Personal</span></a
+          >
+          <span class="nav-label">GROWTH</span>
+          <a class="nav-item" href="#habits"
+            ><i data-lucide="flame"></i><span>Habits</span></a
+          >
+        </nav>
+        <div class="sidebar-actions">
+          <button id="focus-btn" class="focus-button" type="button">
+            <i data-lucide="timer"></i> Focus session
+          </button>
+          <button id="add-task" class="add-task-button" type="button">
+            <i data-lucide="plus"></i> Add task
+          </button>
+        </div>
+        <div class="sidebar-footer">
+          <span>PERSONAL WORKSPACE</span><span>Version 2.3</span>
+        </div>
+      </aside>
 
-  <!-- ============== Sidebar navigation ============== -->
-  <aside class="sidebar">
-    <div class="brand"><span class="brand-mark">T.</span><span>Taskspace</span></div>
-    <nav class="navigation" aria-label="Main navigation">
-      <span class="nav-label">WORKSPACE</span>
-      <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
-      <a class="nav-item" href="#today"><i data-lucide="list-checks"></i><span>Today's tasks</span></a>
-      <a class="nav-item" href="#insights"><i data-lucide="chart-no-axes-combined"></i><span>Insights</span></a>
-      <span class="nav-label">ORGANIZE</span>
-      <a class="nav-item" href="#today" data-filter="Work"><i class="category-dot work"></i><span>Work</span></a>
-      <a class="nav-item" href="#today" data-filter="Learning"><i class="category-dot learning"></i><span>Learning</span></a>
-      <a class="nav-item" href="#today" data-filter="Personal"><i class="category-dot personal"></i><span>Personal</span></a>
-    </nav>
-    <button id="add-task" class="add-task-button" type="button"><i data-lucide="plus"></i> Add task</button>
-    <div class="sidebar-footer"><span>PERSONAL WORKSPACE</span><span>Version 2.1</span></div>
-  </aside>
+      <main class="main-content">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow">WORKSPACE</p>
+            <h1>Overview</h1>
+          </div>
+          <div class="clock-block">
+            <span id="clock" class="clock">--:--:--</span>
+            <span id="clock-zone" class="clock-zone">Local time</span>
+            <span id="current-date" class="current-date"></span>
+          </div>
+        </header>
 
-  <main class="main-content" id="overview">
+        <!-- ============== OVERVIEW — a real, bounded section now ============== -->
+        <section class="overview-section" id="overview">
+          <section class="welcome-section">
+            <div>
+              <p class="eyebrow">DAILY CONTROL</p>
+              <h2>Make the hours count.</h2>
+              <p class="secondary-text">
+                A clear view of planned work, actual effort, and what remains.
+              </p>
+            </div>
+            <div class="day-progress">
+              <span class="eyebrow">DAY ELAPSED</span
+              ><strong id="day-elapsed">--%</strong>
+              <div class="progress-track">
+                <div id="day-progress-fill" class="progress-fill"></div>
+              </div>
+            </div>
+          </section>
 
-    <!-- ============== Top bar: title + live clock ============== -->
-    <header class="topbar">
-      <div><p class="eyebrow">WORKSPACE</p><h1>Overview</h1></div>
-      <div class="clock-block">
-        <span id="clock" class="clock">--:--:--</span>
-        <span id="clock-zone" class="clock-zone">Local time</span>
-        <span id="current-date" class="current-date"></span>
+          <section class="overview-grid" aria-label="Daily overview">
+            <article class="stat-card">
+              <span class="stat-label">PLANNED TASKS</span
+              ><strong id="planned-count">0</strong
+              ><span class="secondary-text" id="planned-caption"
+                >No tasks scheduled</span
+              >
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">COMPLETED</span
+              ><strong id="completed-count">0</strong
+              ><span class="secondary-text" id="completed-caption"
+                >0% completion rate</span
+              >
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">FOCUSED TODAY</span
+              ><strong id="focused-time">0m</strong
+              ><span class="secondary-text">Actual time logged today</span>
+            </article>
+            <article class="stat-card">
+              <span class="stat-label">AVAILABLE TODAY</span
+              ><strong id="hours-left-today">24h</strong
+              ><span class="secondary-text" id="hours-left-caption"
+                >Until midnight, your local time</span
+              >
+            </article>
+          </section>
+
+          <section class="dashboard-grid">
+            <article class="panel">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">TIME ALLOCATION</p>
+                  <h2>Today's overview</h2>
+                </div>
+                <span class="muted-label">Actual effort</span>
+              </div>
+              <div class="donut-layout">
+                <div class="donut" id="effort-donut">
+                  <div class="donut-center">
+                    <strong id="donut-total">0h</strong><span>logged</span>
+                  </div>
+                </div>
+                <div class="legend">
+                  <div>
+                    <i class="legend-dot"></i><span>Completed</span
+                    ><strong id="legend-completed">0m</strong>
+                  </div>
+                  <div>
+                    <i class="legend-dot active-dot"></i><span>In progress</span
+                    ><strong id="legend-progress">0m</strong>
+                  </div>
+                  <div>
+                    <i class="legend-dot remaining"></i><span>Unallocated</span
+                    ><strong id="legend-remaining">24h</strong>
+                  </div>
+                </div>
+              </div>
+              <p class="panel-note">
+                Measured against a full 24-hour day, so the chart only moves
+                when your logged time actually changes — not as the clock ticks.
+              </p>
+            </article>
+
+            <article class="panel">
+              <div class="section-heading">
+                <div>
+                  <p class="eyebrow">CAPACITY</p>
+                  <h2>Time remaining today</h2>
+                </div>
+                <span class="muted-label">Live calculation</span>
+              </div>
+              <div class="budget-number">
+                <strong id="budget-big">—</strong
+                ><span class="secondary-text">counting down to midnight</span>
+              </div>
+              <div class="budget-row">
+                <span>Time already logged</span
+                ><strong id="budget-used">0m</strong>
+              </div>
+              <div class="progress-track large">
+                <div id="budget-fill" class="progress-fill"></div>
+              </div>
+              <div class="budget-row">
+                <span>Unallocated time</span
+                ><strong id="budget-remain-inline">—</strong>
+              </div>
+              <p class="panel-note">
+                Ticks live, every second, down to midnight your local time.
+              </p>
+            </article>
+          </section>
+        </section>
+
+        <section class="tasks-section" id="today">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">YOUR SCHEDULE</p>
+              <h2>Today's tasks</h2>
+            </div>
+            <span id="task-count" class="task-count">0 TASKS</span>
+          </div>
+          <p class="panel-note" style="margin: -6px 0 14px">
+            Click a task to see its full details. Use the buttons to log time,
+            edit, or delete.
+          </p>
+          <div id="task-list" class="task-list">
+            <div class="empty-state">
+              No tasks yet. Add a task to start building your schedule.
+            </div>
+          </div>
+        </section>
+
+        <section class="insights-section" id="insights">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">CONSISTENCY & PERFORMANCE</p>
+              <h2>Task insights</h2>
+            </div>
+            <span class="muted-label">Last 7 days</span>
+          </div>
+          <div id="insights-list" class="insights-list">
+            <div class="empty-state">
+              Mark a task Important or Mandatory and log time to see its trends.
+            </div>
+          </div>
+        </section>
+
+        <section class="habits-section" id="habits">
+          <div class="section-header">
+            <div>
+              <p class="eyebrow">GROWTH</p>
+              <h2>Habits</h2>
+            </div>
+            <label class="live-toggle"
+              ><input type="checkbox" id="habits-live-toggle" checked /> Live
+              mode</label
+            >
+          </div>
+          <p class="panel-note" style="margin: -6px 0 14px">
+            Build good habits, break bad ones. Bad-habit cards show a live,
+            ticking clean streak since your last slip.
+          </p>
+          <div id="habits-list" class="habits-list">
+            <div class="empty-state">
+              No habits yet. Add one below to start building — or quitting —
+              something.
+            </div>
+          </div>
+          <button
+            type="button"
+            id="add-habit"
+            class="secondary-button"
+            style="margin-top: 14px"
+          >
+            + Add habit
+          </button>
+        </section>
+      </main>
+
+      <aside class="right-rail">
+        <div class="rail-header">
+          <p class="eyebrow">AT A GLANCE</p>
+          <h2>Today</h2>
+          <p id="rail-date" class="secondary-text"></p>
+        </div>
+        <section class="rail-section">
+          <p class="rail-label">NEXT DEADLINE</p>
+          <strong id="next-deadline" class="rail-number">—</strong>
+          <p id="next-deadline-name" class="secondary-text">
+            No upcoming deadline today
+          </p>
+        </section>
+        <section class="rail-section">
+          <p class="rail-label">UP NEXT</p>
+          <div id="upcoming-list" class="upcoming-list">
+            <p class="secondary-text">Nothing scheduled.</p>
+          </div>
+        </section>
+        <section class="rail-section">
+          <p class="rail-label">DAILY CAPACITY</p>
+          <strong id="rail-capacity" class="rail-number">8h</strong>
+          <p class="secondary-text">Configured work target</p>
+        </section>
+        <section class="rail-section">
+          <p class="rail-label">BACKGROUND</p>
+          <div class="bg-row">
+            <input type="file" id="bg-file" accept="image/*" hidden />
+            <button type="button" id="bg-upload-btn" class="small-action">
+              Choose image
+            </button>
+            <button type="button" id="bg-clear-btn" class="small-action">
+              Clear
+            </button>
+          </div>
+          <p class="secondary-text">Stored on this device only.</p>
+        </section>
+        <section class="rail-section">
+          <p class="rail-label">BACKUP</p>
+          <div class="bg-row">
+            <button type="button" id="export-btn" class="small-action">
+              Export JSON
+            </button>
+            <button type="button" id="import-btn" class="small-action">
+              Import JSON
+            </button>
+            <input
+              type="file"
+              id="import-file"
+              accept="application/json"
+              hidden
+            />
+          </div>
+          <p class="secondary-text">Save a copy, or restore one, any time.</p>
+        </section>
+        <button id="theme-toggle" class="theme-toggle" type="button">
+          Dark mode
+        </button>
+      </aside>
+    </div>
+
+    <dialog id="task-dialog" class="task-dialog">
+      <form id="task-form" class="task-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">TASK CONFIGURATION</p>
+            <h2 id="form-title">Create a task</h2>
+          </div>
+          <button
+            type="button"
+            id="close-dialog"
+            class="icon-button"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <div class="form-grid">
+          <label class="field span-2"
+            >Task name<input
+              name="title"
+              required
+              maxlength="90"
+              placeholder="e.g. Spring Boot study"
+          /></label>
+          <label class="field"
+            >Category<select name="category">
+              <option>Learning</option>
+              <option>Work</option>
+              <option>Personal</option>
+              <option>Other</option>
+            </select></label
+          >
+          <label class="field"
+            >Priority<select name="priority">
+              <option value="normal">Normal</option>
+              <option value="important">Important</option>
+              <option value="critical">Critical</option>
+            </select></label
+          >
+          <label class="field"
+            >Repeat<select name="repeat">
+              <option value="none">Does not repeat</option>
+              <option value="daily">Every day</option>
+              <option value="weekdays">Weekdays</option>
+              <option value="weekly">Every week</option>
+            </select></label
+          >
+          <label class="field"
+            >Daily target (minutes)<input
+              name="targetMinutes"
+              type="number"
+              min="0"
+              max="1440"
+              value="120"
+              required
+          /></label>
+          <label class="field"
+            >Start date<input name="startDate" type="date" required
+          /></label>
+          <label class="field"
+            >Target ending date<input name="endDate" type="date"
+          /></label>
+          <label class="field"
+            >Starting time<input name="startTime" type="time"
+          /></label>
+          <label class="field"
+            >Ending time<input name="endTime" type="time"
+          /></label>
+          <label class="field"
+            >Due date<input name="dueDate" type="date"
+          /></label>
+          <label class="field"
+            >Due time<input name="dueTime" type="time"
+          /></label>
+          <label class="field span-2"
+            >Definition of done<textarea
+              name="target"
+              rows="2"
+              maxlength="300"
+              placeholder="What measurable outcome means this task is complete?"
+            ></textarea>
+          </label>
+          <label class="field span-2"
+            >Notes<textarea
+              name="notes"
+              rows="2"
+              maxlength="600"
+              placeholder="Context, resources, or constraints (optional)"
+            ></textarea>
+          </label>
+        </div>
+        <div class="form-options">
+          <label class="check-field"
+            ><input type="checkbox" name="mandatory" /> Mandatory task</label
+          ><label class="check-field"
+            ><input type="checkbox" name="important" /> Track performance charts
+            (important)</label
+          >
+        </div>
+        <p class="form-hint">
+          Targets are planned effort, not a pass/fail judgment. Log actual
+          minutes each day; over-target work is retained rather than capped.
+          Daily work capacity is a single shared setting — edit it in the
+          Capacity panel, not per task.
+        </p>
+        <p
+          class="form-feedback"
+          id="task-feedback"
+          role="status"
+          aria-live="polite"
+        ></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-task" class="secondary-button">
+            Cancel</button
+          ><button type="submit" class="primary-button">Save task</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="log-dialog" class="small-dialog">
+      <form id="log-form" class="task-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">ACTUAL EFFORT</p>
+            <h2>Log work session</h2>
+          </div>
+          <button type="button" id="close-log" class="icon-button">×</button>
+        </div>
+        <input type="hidden" name="taskId" />
+        <label class="field"
+          >Hours worked<input
+            name="hours"
+            type="number"
+            min="0.1"
+            max="24"
+            step="0.25"
+            value="1"
+            required
+        /></label>
+        <label class="field"
+          >Date<input name="date" type="date" required
+        /></label>
+        <p
+          class="form-feedback"
+          id="log-feedback"
+          role="status"
+          aria-live="polite"
+        ></p>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-log" class="secondary-button">
+            Cancel</button
+          ><button type="submit" class="primary-button">Save session</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="focus-dialog" class="small-dialog">
+      <div class="task-form" id="focus-body">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">DEEP WORK</p>
+            <h2>Focus session</h2>
+          </div>
+          <button
+            type="button"
+            id="close-focus"
+            class="icon-button"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <label class="field span-2"
+          >Task<select id="focus-task"></select
+        ></label>
+        <label class="field"
+          >Length (minutes)<input
+            id="focus-minutes"
+            type="number"
+            min="1"
+            max="180"
+            value="25"
+        /></label>
+        <div class="focus-display">
+          <strong id="focus-countdown">25:00</strong
+          ><span id="focus-status" class="secondary-text">Ready</span>
+        </div>
+        <div class="dialog-actions">
+          <button type="button" id="focus-start" class="primary-button">
+            Start
+          </button>
+          <button
+            type="button"
+            id="focus-pause"
+            class="secondary-button"
+            disabled
+          >
+            Pause
+          </button>
+          <button
+            type="button"
+            id="focus-stop"
+            class="secondary-button danger-button"
+            disabled
+          >
+            Stop & log
+          </button>
+        </div>
+        <p class="panel-note">
+          When you stop or finish, the elapsed time is logged to the selected
+          task automatically.
+        </p>
       </div>
-    </header>
+    </dialog>
 
-    <section class="welcome-section">
-      <div><p class="eyebrow">DAILY CONTROL</p><h2>Make the hours count.</h2><p class="secondary-text">A clear view of planned work, actual effort, and what remains.</p></div>
-      <div class="day-progress"><span class="eyebrow">DAY ELAPSED</span><strong id="day-elapsed">--%</strong><div class="progress-track"><div id="day-progress-fill" class="progress-fill"></div></div></div>
-    </section>
+    <dialog id="habit-dialog" class="small-dialog">
+      <form id="habit-form" class="task-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">HABIT</p>
+            <h2 id="habit-dialog-title">New habit</h2>
+          </div>
+          <button
+            type="button"
+            id="close-habit-dialog"
+            class="icon-button"
+            aria-label="Close"
+          >
+            ×
+          </button>
+        </div>
+        <label class="field span-2"
+          >Habit name<input
+            name="title"
+            required
+            maxlength="80"
+            placeholder="e.g. Read 20 minutes / Quit late-night snacking"
+        /></label>
+        <label class="field span-2"
+          >Type
+          <select name="type">
+            <option value="good">Building a good habit</option>
+            <option value="bad">Quitting a bad habit</option>
+          </select>
+        </label>
+        <div class="dialog-actions">
+          <button type="button" id="cancel-habit" class="secondary-button">
+            Cancel</button
+          ><button type="submit" class="primary-button">Save habit</button>
+        </div>
+      </form>
+    </dialog>
 
-    <!-- ============== Top stat cards ==============
-         NOTE: "HOURS LEFT TODAY" is real wall-clock time until midnight.
-         It is intentionally NOT the same number as "remaining work time"
-         in the Capacity panel below — one is a clock fact, the other is
-         a goal you're tracking against. -->
-    <section class="overview-grid" aria-label="Daily overview">
-      <article class="stat-card"><span class="stat-label">PLANNED TASKS</span><strong id="planned-count">0</strong><span class="secondary-text" id="planned-caption">No tasks scheduled</span></article>
-      <article class="stat-card"><span class="stat-label">COMPLETED</span><strong id="completed-count">0</strong><span class="secondary-text" id="completed-caption">0% completion rate</span></article>
-      <article class="stat-card"><span class="stat-label">FOCUSED TODAY</span><strong id="focused-time">0m</strong><span class="secondary-text">Actual time logged today</span></article>
-      <article class="stat-card"><span class="stat-label">AVAILABLE TODAY</span><strong id="hours-left-today">24h</strong><span class="secondary-text" id="hours-left-caption">Until midnight, your local time</span></article>
-    </section>
+    <dialog id="detail-dialog" class="task-dialog detail-dialog">
+      <div class="task-form" id="detail-body"></div>
+    </dialog>
 
-    <!-- ============== Today's overview: donut + capacity panel ============== -->
-    <section class="dashboard-grid">
-      <article class="panel budget-panel">
-        <div class="section-heading"><div><p class="eyebrow">TIME ALLOCATION</p><h2>Today's overview</h2></div><span class="muted-label">Actual effort</span></div>
-        <div class="donut-layout">
-          <div class="donut" id="effort-donut"><div class="donut-center"><strong id="donut-total">0h</strong><span>logged</span></div></div>
-          <div class="legend">
-            <div><i class="legend-dot"></i><span>Completed</span><strong id="legend-completed">0m</strong></div>
-            <div><i class="legend-dot active-dot"></i><span>In progress</span><strong id="legend-progress">0m</strong></div>
-            <div><i class="legend-dot remaining"></i><span>Unallocated</span><strong id="legend-remaining">24h</strong></div>
+    <dialog id="confirm-dialog" class="small-dialog">
+      <div class="task-form">
+        <div class="dialog-header">
+          <div>
+            <p class="eyebrow">CONFIRM ACTION</p>
+            <h2 id="confirm-title">Delete task?</h2>
           </div>
         </div>
-        <p class="panel-note">The day budget is based on your daily capacity (set below). The donut compares logged effort against that single, shared budget.</p>
-      </article>
+        <p id="confirm-message" class="secondary-text"></p>
+        <div class="dialog-actions">
+          <button type="button" id="confirm-cancel" class="secondary-button">
+            Cancel</button
+          ><button
+            type="button"
+            id="confirm-accept"
+            class="primary-button danger-button"
+          >
+            Delete task
+          </button>
+        </div>
+      </div>
+    </dialog>
 
-      <article class="panel">
-        <div class="section-heading"><div><p class="eyebrow">CAPACITY</p><h2>Time remaining today</h2></div><span class="muted-label">Live calculation</span></div>
-        <div class="budget-number"><strong id="budget-big">—</strong><span class="secondary-text">available hours until midnight</span></div>
-        <div class="budget-row"><span>Time already logged</span><strong id="budget-used">0m</strong></div>
-        <div class="progress-track large"><div id="budget-fill" class="progress-fill"></div></div>
-        <div class="budget-row"><span>Unallocated time</span><strong id="budget-remain-inline">—</strong></div>
-        <p class="panel-note">Capacity is recalculated from your local clock. Logged work is deducted from the remaining time.</p>
-      </article>
-    </section>
-
-    <!-- ============== Task list ============== -->
-    <section class="tasks-section" id="today">
-      <div class="section-header"><div><p class="eyebrow">YOUR SCHEDULE</p><h2>Today's tasks</h2></div><span id="task-count" class="task-count">0 TASKS</span></div>
-      <p class="panel-note" style="margin:-6px 0 14px">Click a task to see its full details. Use the buttons to log time, edit, or delete.</p>
-      <div id="task-list" class="task-list"><div class="empty-state">No tasks yet. Add a task to start building your schedule.</div></div>
-    </section>
-
-    <!-- ============== 7-day insights (mandatory/important tasks only) ============== -->
-    <section class="insights-section" id="insights">
-      <div class="section-header"><div><p class="eyebrow">CONSISTENCY & PERFORMANCE</p><h2>Task insights</h2></div><span class="muted-label">Last 7 days</span></div>
-      <div id="insights-list" class="insights-list"><div class="empty-state">Mark a task Important or Mandatory and log time to see its trends.</div></div>
-    </section>
-  </main>
-
-  <!-- ============== Right rail: quick glance ============== -->
-  <aside class="right-rail">
-    <div class="rail-header"><p class="eyebrow">AT A GLANCE</p><h2>Today</h2><p id="rail-date" class="secondary-text"></p></div>
-    <section class="rail-section"><p class="rail-label">NEXT DEADLINE</p><strong id="next-deadline" class="rail-number">—</strong><p id="next-deadline-name" class="secondary-text">No upcoming deadline today</p></section>
-    <section class="rail-section"><p class="rail-label">UP NEXT</p><div id="upcoming-list" class="upcoming-list"><p class="secondary-text">Nothing scheduled.</p></div></section>
-    <section class="rail-section"><p class="rail-label">DAILY CAPACITY</p><strong id="rail-capacity" class="rail-number">8h</strong><p class="secondary-text">Configured work target</p></section>
-    <button id="theme-toggle" class="theme-toggle" type="button">Dark mode</button>
-  </aside>
-</div>
-
-<!-- ============== Create / edit task dialog ============== -->
-<dialog id="task-dialog" class="task-dialog">
-  <form id="task-form" class="task-form">
-    <div class="dialog-header"><div><p class="eyebrow">TASK CONFIGURATION</p><h2 id="form-title">Create a task</h2></div><button type="button" id="close-dialog" class="icon-button" aria-label="Close">×</button></div>
-    <div class="form-grid">
-      <label class="field span-2">Task name<input name="title" required maxlength="90" placeholder="e.g. Spring Boot study" /></label>
-      <label class="field">Category<select name="category"><option>Learning</option><option>Work</option><option>Personal</option><option>Other</option></select></label>
-      <label class="field">Priority<select name="priority"><option value="normal">Normal</option><option value="important">Important</option><option value="critical">Critical</option></select></label>
-      <label class="field">Repeat<select name="repeat"><option value="none">Does not repeat</option><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekly">Every week</option></select></label>
-      <label class="field">Daily target (minutes)<input name="targetMinutes" type="number" min="0" max="1440" value="120" required /></label>
-      <label class="field">Start date<input name="startDate" type="date" required /></label>
-      <label class="field">Target ending date<input name="endDate" type="date" /></label>
-      <label class="field">Starting time<input name="startTime" type="time" /></label>
-      <label class="field">Ending time<input name="endTime" type="time" /></label>
-      <label class="field">Due date<input name="dueDate" type="date" /></label>
-      <label class="field">Due time<input name="dueTime" type="time" /></label>
-      <label class="field span-2">Definition of done<textarea name="target" rows="2" maxlength="300" placeholder="What measurable outcome means this task is complete?"></textarea></label>
-      <label class="field span-2">Notes<textarea name="notes" rows="2" maxlength="600" placeholder="Context, resources, or constraints (optional)"></textarea></label>
-    </div>
-    <div class="form-options"><label class="check-field"><input type="checkbox" name="mandatory"> Mandatory task</label><label class="check-field"><input type="checkbox" name="important"> Track performance charts (important)</label></div>
-    <p class="form-hint">Targets are planned effort, not a pass/fail judgment. Log actual minutes each day; over-target work is retained rather than capped. Daily work capacity is now a single shared setting — edit it in the Capacity panel, not per task.</p>
-    <p class="form-feedback" id="task-feedback" role="status" aria-live="polite"></p>\n    <div class="dialog-actions"><button type="button" id="cancel-task" class="secondary-button">Cancel</button><button type="submit" class="primary-button">Save task</button></div>
-  </form>
-</dialog>
-
-<!-- ============== Log work session dialog ============== -->
-<dialog id="log-dialog" class="small-dialog">
-  <form id="log-form" class="task-form">
-    <div class="dialog-header"><div><p class="eyebrow">ACTUAL EFFORT</p><h2>Log work session</h2></div><button type="button" id="close-log" class="icon-button">×</button></div>
-    <input type="hidden" name="taskId">
-    <label class="field">Hours worked<input name="hours" type="number" min="0.1" max="24" step="0.25" value="1" required></label>
-    <label class="field">Date<input name="date" type="date" required></label>
-    <p class="form-feedback" id="log-feedback" role="status" aria-live="polite"></p>\n    <div class="dialog-actions"><button type="button" id="cancel-log" class="secondary-button">Cancel</button><button type="submit" class="primary-button">Save session</button></div>
-  </form>
-</dialog>
-
-<!-- ============== Task details dialog ==============
-     Content is built dynamically by openTaskDetail() in main.js,
-     because what it shows depends entirely on the task clicked. -->
-<dialog id="detail-dialog" class="task-dialog detail-dialog">
-  <div class="task-form" id="detail-body"></div>
-</dialog>
-
-<dialog id="confirm-dialog" class="small-dialog">
-  <div class="task-form">
-    <div class="dialog-header"><div><p class="eyebrow">CONFIRM ACTION</p><h2 id="confirm-title">Delete task?</h2></div></div>
-    <p id="confirm-message" class="secondary-text"></p>
-    <div class="dialog-actions"><button type="button" id="confirm-cancel" class="secondary-button">Cancel</button><button type="button" id="confirm-accept" class="primary-button danger-button">Delete task</button></div>
-  </div>
-</dialog>
-<script src="https://unpkg.com/lucide@latest"></script>
-<script src="charts.js"></script>
-<script src="main.js"></script>
-</body>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script src="helpers.js"></script>
+    <script src="charts.js"></script>
+    <script src="db.js"></script>
+    <script src="rail.js"></script>
+    <script src="habits.js"></script>
+    <script src="main.js"></script>
+  </body>
 </html>

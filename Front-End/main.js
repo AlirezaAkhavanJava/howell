@@ -1,94 +1,35 @@
 /* ======================================================================
-   CONSTANTS & STORAGE KEYS
+   CONSTANTS
+   (Date/format helpers live in helpers.js, loaded before this file)
    ====================================================================== */
-const $ = (id) => document.getElementById(id);
-const TASKS_KEY = "taskspace.tasks.v2";
-const SETTINGS_KEY = "taskspace.settings.v1";
-const THEME_KEY = "taskspace.theme";
+const THEME_KEY = "howell.theme";
 
 /* ======================================================================
-   DATE / FORMAT HELPERS
+   PERSISTENT STATE
    ====================================================================== */
-const todayKey = () => new Date().toLocaleDateString("en-CA"); // YYYY-MM-DD
-const dateAtNoon = (key) => new Date(`${key}T12:00:00`);
-const pad2 = (n) => String(n).padStart(2, "0");
-// Build a YYYY-MM-DD key from a Date object using LOCAL date parts
-// (never toISOString(), which shifts by timezone and can land on the
-// wrong calendar day).
-const keyFor = (date) =>
-  `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+let tasks = [];
+let settings = { dailyCapacityHours: 8 };
+let editingId = null;
 
-const fmtMinutes = (minutes) => {
-  const h = Math.floor(minutes / 60),
-    m = minutes % 60;
-  return h ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
-};
-const esc = (value = "") =>
-  String(value).replace(
-    /[&<>"']/g,
-    (c) =>
-      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
-        c
-      ],
-  );
-const uid = () =>
-  crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random()}`;
-const timeLabel = (t) =>
-  t
-    ? new Date(`2000-01-01T${t}`).toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit",
-      })
-    : "—";
-
-/* ======================================================================
-   PERSISTENT STATE: tasks + the single shared "daily capacity" setting
-   ====================================================================== */
-function loadTasks() {
-  try {
-    return JSON.parse(localStorage.getItem(TASKS_KEY) || "[]");
-  } catch {
-    return [];
-  }
-}
 function saveTasks() {
-  localStorage.setItem(TASKS_KEY, JSON.stringify(tasks));
-}
-
-// Daily work capacity used to live as a field on EVERY task, and the
-// dashboard used the max of whatever happened to be set — so the
-// numbers shifted depending on which task you last edited. It's now a
-// single number that applies to the whole day, independent of tasks.
-function loadSettings() {
-  try {
-    const stored = JSON.parse(localStorage.getItem(SETTINGS_KEY));
-    if (stored && typeof stored.dailyCapacityHours === "number") return stored;
-  } catch {
-    /* fall through to migration */
-  }
-  // One-time migration for anyone upgrading from the old per-task field:
-  // reuse the highest capacity value they had set on any task.
-  let migrated = 8;
-  try {
-    const oldTasks = JSON.parse(localStorage.getItem(TASKS_KEY) || "[]");
-    const found = oldTasks
-      .map((t) => Number(t.dailyHours))
-      .filter((n) => n > 0);
-    if (found.length) migrated = Math.max(...found);
-  } catch {
-    /* ignore, use default */
-  }
-  const fresh = { dailyCapacityHours: migrated };
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(fresh));
-  return fresh;
+  DB.putAll("tasks", tasks);
 }
 function saveSettings() {
-  localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+  DB.setKV("settings", settings);
 }
-
-let tasks = loadTasks();
-let settings = loadSettings();
-let editingId = null;
+function migrateSettingsFromLocalStorage() {
+  let migrated = 8;
+  try {
+    const old = JSON.parse(
+      localStorage.getItem("taskspace.settings.v1") || "null",
+    );
+    if (old && typeof old.dailyCapacityHours === "number")
+      migrated = old.dailyCapacityHours;
+  } catch {}
+  const fresh = { dailyCapacityHours: migrated };
+  DB.setKV("settings", fresh);
+  return fresh;
+}
 
 /* ======================================================================
    TASK SCHEDULING & LOGGING HELPERS
@@ -111,19 +52,18 @@ function logsFor(task, date = todayKey()) {
 function totalLogs(task) {
   return (task.logs || []).reduce((n, x) => n + x.minutes, 0);
 }
+// Re-evaluated fresh every call from TODAY's date — this is what makes a
+// daily task flip from "in progress" to "completed" the moment you hit
+// target today, and reset on its own at midnight.
 function isDoneToday(task) {
-  if (task.repeat === "daily") { const target = Number(task.targetMinutes) || 0; const logged = logsFor(task); return target > 0 ? logged >= target : logged > 0; }
+  if (task.repeat === "daily") {
+    const target = Number(task.targetMinutes) || 0;
+    const logged = logsFor(task);
+    return target > 0 ? logged >= target : logged > 0;
+  }
   return (task.doneDates || []).includes(todayKey());
 }
-function minutesUntilMidnight(now = new Date()) {
-  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
-  return Math.max(0, Math.floor((midnight - now) / 60000));
-}
 
-// "Science-based" per-task metrics over the last 7 days: how much you
-// actually logged on average, and how consistently you hit target on
-// the days this task was even scheduled (so days it wasn't scheduled
-// don't unfairly count against you).
 function taskMetrics(task) {
   const target = Number(task.targetMinutes) || 0;
   const last7Days = Array.from({ length: 7 }, (_, i) => {
@@ -136,8 +76,7 @@ function taskMetrics(task) {
   const avg = dailyTotals.length
     ? Math.round(dailyTotals.reduce((a, b) => a + b, 0) / dailyTotals.length)
     : 0;
-
-  let consistency = null; // null = "no target set, can't measure this"
+  let consistency = null;
   if (target > 0 && scheduledDays.length) {
     const daysMetTarget = dailyTotals.filter((v) => v >= target).length;
     consistency = Math.round((daysMetTarget / scheduledDays.length) * 100);
@@ -145,9 +84,79 @@ function taskMetrics(task) {
   return { avg, consistency, allTime: totalLogs(task) };
 }
 
+function taskStreak(task) {
+  const target = Number(task.targetMinutes) || 0;
+  let cursor = new Date();
+  const metToday = target
+    ? logsFor(task, todayKey()) >= target
+    : isDoneToday(task);
+  if (!metToday) cursor.setDate(cursor.getDate() - 1);
+  let streak = 0;
+  for (let guard = 0; guard < 730; guard++) {
+    const key = keyFor(cursor);
+    if (key < task.startDate) break;
+    if (!isScheduled(task, key)) {
+      cursor.setDate(cursor.getDate() - 1);
+      continue;
+    }
+    const met = target
+      ? logsFor(task, key) >= target
+      : (task.doneDates || []).includes(key);
+    if (!met) break;
+    streak++;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+  return streak;
+}
+function streakBadgeHTML(task) {
+  const s = taskStreak(task);
+  return s >= 2
+    ? `<span class="streak-badge" title="${s}-day streak">🔥 ${s}</span>`
+    : "";
+}
+
 /* ======================================================================
-   LIVE CLOCK (runs every second — independent of render())
+   LIVE CLOCK + CAPACITY PANEL
+   The capacity panel now ticks on the SAME per-second interval as the
+   clock (BUG FIX #2) — it's a genuine live countdown to midnight, not
+   a number that only updates whenever render() happened to run.
    ====================================================================== */
+function msUntilMidnight(now = new Date()) {
+  const midnight = new Date(
+    now.getFullYear(),
+    now.getMonth(),
+    now.getDate() + 1,
+    0,
+    0,
+    0,
+    0,
+  );
+  return midnight - now;
+}
+function formatCountdown(ms) {
+  const totalSec = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(totalSec / 3600);
+  const m = Math.floor((totalSec % 3600) / 60);
+  const s = totalSec % 60;
+  return `${pad2(h)}:${pad2(m)}:${pad2(s)}`;
+}
+function loggedMinutesToday() {
+  return tasks
+    .filter((t) => isScheduled(t))
+    .reduce((n, t) => n + logsFor(t), 0);
+}
+function updateCapacityPanel(now = new Date(), remainingMsArg) {
+  const remainingMs = remainingMsArg ?? msUntilMidnight(now);
+  const capacityMinutes = Math.max(0, Math.floor(remainingMs / 60000));
+  const logged = loggedMinutesToday();
+  const capacityRemaining = Math.max(0, capacityMinutes - logged);
+  $("budget-big").textContent = formatCountdown(remainingMs);
+  $("budget-used").textContent = fmtMinutes(logged);
+  $("budget-remain-inline").textContent = fmtMinutes(capacityRemaining);
+  $("budget-fill").style.width =
+    `${capacityMinutes ? Math.min(100, (logged / capacityMinutes) * 100) : 100}%`;
+}
+
 function updateClock() {
   const now = new Date();
   $("clock").textContent = new Intl.DateTimeFormat(undefined, {
@@ -170,57 +179,50 @@ function updateClock() {
     day: "numeric",
   }).format(now);
 
-  // Day progress bar: % of the 24h clock day elapsed.
   const elapsedPct = ((now.getHours() * 60 + now.getMinutes()) / 1440) * 100;
   $("day-elapsed").textContent = `${Math.round(elapsedPct)}%`;
   $("day-progress-fill").style.width = `${elapsedPct}%`;
 
-  // FIX: "Hours left today" = real wall-clock minutes until midnight.
-  // The old code reused the work-capacity-remaining number here, which
-  // answers a completely different question ("how much of my goal is
-  // left") rather than "how much of the day is left."
-  const endOfDay = new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate(),
-    23,
-    59,
-    59,
-    999,
+  const remainingMs = msUntilMidnight(now);
+  $("hours-left-today").textContent = fmtMinutes(
+    Math.round(remainingMs / 60000),
   );
-  const minutesLeftToday = Math.max(0, Math.round((endOfDay - now) / 60000));
-  $("hours-left-today").textContent = fmtMinutes(minutesLeftToday);
   $("hours-left-caption").textContent = "Until midnight, your local time";
+
+  updateCapacityPanel(now, remainingMs);
 }
 updateClock();
-// Keep the clock accurate without re-rendering the entire dashboard every second.
 setInterval(updateClock, 1000);
 
 /* ======================================================================
    MAIN RENDER PIPELINE
    ====================================================================== */
-function refreshIcons() { if (window.lucide) window.lucide.createIcons(); }
+function refreshIcons() {
+  if (window.lucide) window.lucide.createIcons();
+}
 
 function render() {
   const scheduled = tasks.filter((t) => isScheduled(t));
   const completed = scheduled.filter(isDoneToday).length;
-  const logged = scheduled.reduce((n, t) => n + logsFor(t), 0);
-  const capacityMinutes = minutesUntilMidnight();
-  const capacityRemaining = Math.max(0, capacityMinutes - logged);
 
-  // Minutes already logged on tasks that are DONE today.
+  // --- TIME ALLOCATION chart ------------------------------------------
+  // BUG FIX #3: this used to size its arcs against "minutes left until
+  // midnight" — a number that shrinks every second on its own, so the
+  // exact same completed work would visually grow into a bigger slice
+  // later in the day even though nothing had changed. It's now measured
+  // against a fixed 24-hour day, so the chart only moves when your
+  // actual logged time changes.
+  const DAY_MINUTES = 1440;
   const completedMinutes = scheduled
     .filter(isDoneToday)
     .reduce((n, t) => n + logsFor(t), 0);
-  // Minutes logged on tasks that are scheduled but NOT yet marked done.
-  // FIX: these two sets are disjoint by construction (one filters
-  // isDoneToday(t), the other filters !isDoneToday(t)), so there is no
-  // overlap to subtract. The old code did
-  // `Math.max(0, inProgress - completedMinutes)`, which just corrupted
-  // this number and the donut's "in progress" arc for no reason.
   const inProgressMinutes = scheduled
     .filter((t) => !isDoneToday(t))
     .reduce((n, t) => n + logsFor(t), 0);
+  const unallocatedMinutes = Math.max(
+    0,
+    DAY_MINUTES - completedMinutes - inProgressMinutes,
+  );
 
   $("planned-count").textContent = scheduled.length;
   $("planned-caption").textContent = scheduled.length
@@ -229,28 +231,32 @@ function render() {
   $("completed-count").textContent = completed;
   $("completed-caption").textContent =
     `${scheduled.length ? Math.round((completed / scheduled.length) * 100) : 0}% completion rate`;
-  $("focused-time").textContent = fmtMinutes(logged);
+  $("focused-time").textContent = fmtMinutes(
+    completedMinutes + inProgressMinutes,
+  );
 
-  $("donut-total").textContent = fmtMinutes(logged);
+  $("donut-total").textContent = fmtMinutes(
+    completedMinutes + inProgressMinutes,
+  );
   $("legend-completed").textContent = fmtMinutes(completedMinutes);
-  $("legend-progress").textContent = fmtMinutes(inProgressMinutes); // no more bogus subtraction
-  $("legend-remaining").textContent = fmtMinutes(capacityRemaining);
+  $("legend-progress").textContent = fmtMinutes(inProgressMinutes);
+  $("legend-remaining").textContent = fmtMinutes(unallocatedMinutes);
 
-  const doneDeg = capacityMinutes
-    ? Math.min(360, (completedMinutes / capacityMinutes) * 360)
-    : 0;
-  const activeDeg = capacityMinutes
-    ? Math.min(360 - doneDeg, (inProgressMinutes / capacityMinutes) * 360)
-    : 0;
+  const doneDeg = Math.min(360, (completedMinutes / DAY_MINUTES) * 360);
+  const activeDeg = Math.min(
+    360 - doneDeg,
+    (inProgressMinutes / DAY_MINUTES) * 360,
+  );
   $("effort-donut").style.background =
     `conic-gradient(var(--done) 0deg ${doneDeg}deg,var(--active) ${doneDeg}deg ${doneDeg + activeDeg}deg,var(--remaining) ${doneDeg + activeDeg}deg 360deg)`;
 
-  $("budget-big").textContent = fmtMinutes(capacityMinutes);
-  $("budget-used").textContent = fmtMinutes(logged);
-  $("budget-remain-inline").textContent = fmtMinutes(capacityRemaining);
-  $("budget-fill").style.width =
-    `${capacityMinutes ? Math.min(100, (logged / capacityMinutes) * 100) : 0}%`;
-  $("rail-capacity").textContent = fmtMinutes(capacityMinutes);
+  // Recalculate the live capacity panel instantly (don't wait up to 1s
+  // for the next clock tick) right after a task mutation.
+  updateCapacityPanel();
+
+  $("rail-capacity").textContent = fmtMinutes(
+    Math.round(settings.dailyCapacityHours * 60),
+  );
 
   $("task-count").textContent =
     `${scheduled.length} TASK${scheduled.length === 1 ? "" : "S"}`;
@@ -285,6 +291,7 @@ function renderTasks(list) {
           <span class="category-tag">${esc(t.category)}</span>
           ${t.mandatory ? '<span class="priority-tag">MANDATORY</span>' : ""}
           ${t.priority !== "normal" ? `<span class="priority-tag ${t.priority === "critical" ? "critical" : ""}">${esc(t.priority.toUpperCase())}</span>` : ""}
+          ${streakBadgeHTML(t)}
         </div>
         <p class="task-meta">${timeLabel(t.startTime)} – ${timeLabel(t.endTime)} · ${fmtMinutes(actual)} logged / ${target ? fmtMinutes(target) : "No daily target"} target · ${esc(t.repeat)}</p>
         <div class="task-target"><span style="width:${pct}%"></span></div>
@@ -299,59 +306,31 @@ function renderTasks(list) {
     .join("");
 }
 
-function renderUpcoming(list) {
-  const now = new Date();
-  const currentTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
-  const upcoming = list.filter((t) => !isDoneToday(t)).sort((a, b) => {
-    const at = a.startTime || "99:99", bt = b.startTime || "99:99";
-    const af = at >= currentTime ? 0 : 1, bf = bt >= currentTime ? 0 : 1;
-    return af - bf || at.localeCompare(bt) || a.title.localeCompare(b.title);
-  }).slice(0, 6);
-  $("upcoming-list").innerHTML = upcoming.length
-    ? upcoming.map((t) => `<div class="upcoming-item"><span class="upcoming-time">${t.startTime ? timeLabel(t.startTime) : "Queue"}</span><strong>${esc(t.title)}</strong></div>`).join("")
-    : '<p class="secondary-text">All scheduled tasks are complete.</p>';
-  const deadlines = list.filter((t) => t.dueDate === todayKey() && t.dueTime).sort((a, b) => a.dueTime.localeCompare(b.dueTime));
-  $("next-deadline").textContent = deadlines.length ? timeLabel(deadlines[0].dueTime) : "—";
-  $("next-deadline-name").textContent = deadlines.length ? deadlines[0].title : "No upcoming deadline today";
-}
-
-/* ======================================================================
-   CHART BUILDER — shared by the Insights section AND the task detail
-   dialog, so the two never drift out of sync with each other.
-   ====================================================================== */
-
-
 function renderInsights() {
-  const tracked = tasks;
-  if (!tracked.length) {
+  if (!tasks.length) {
     $("insights-list").innerHTML =
       '<div class="empty-state">Your 7-day charts will appear here as soon as you add tasks.</div>';
     return;
   }
-  $("insights-list").innerHTML = tracked
-    .map(
-      (t) =>
-        `<article class="insight-card">
-      <div class="insight-head"><strong>${esc(t.title)}</strong><span>Target ${fmtMinutes(Number(t.targetMinutes) || 0)} / day · 7 days</span></div>
+  $("insights-list").innerHTML = tasks
+    .map((t) => {
+      const s = taskStreak(t);
+      return `<article class="insight-card">
+      <div class="insight-head"><strong>${esc(t.title)}</strong><span>${s >= 2 ? `🔥 ${s}-day streak · ` : ""}Target ${fmtMinutes(Number(t.targetMinutes) || 0)} / day · 7 days</span></div>
       ${taskChartHTML(t)}
-    </article>`,
-    )
+    </article>`;
+    })
     .join("");
 }
 
-/* ======================================================================
-   MINI CALENDAR — current month, highlights scheduled & completed days
-   for one task. Used only inside the task detail dialog.
-   ====================================================================== */
 function miniCalendarHTML(task) {
   const now = new Date();
   const year = now.getFullYear(),
     month = now.getMonth();
   const firstDay = new Date(year, month, 1);
   const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const startWeekday = firstDay.getDay(); // 0 = Sunday
+  const startWeekday = firstDay.getDay();
   const todayStr = todayKey();
-
   let cells = "";
   for (let i = 0; i < startWeekday; i++)
     cells += `<span class="cal-cell empty"></span>`;
@@ -422,7 +401,8 @@ $("task-form").addEventListener("submit", (e) => {
   const start = fd.get("startDate"),
     end = fd.get("endDate");
   if (end && end < start) {
-    $("task-feedback").textContent = "Target ending date cannot be before the start date.";
+    $("task-feedback").textContent =
+      "Target ending date cannot be before the start date.";
     $("task-feedback").classList.add("visible");
     return;
   }
@@ -449,12 +429,14 @@ $("task-form").addEventListener("submit", (e) => {
     doneDates: old?.doneDates || [],
   };
   if (task.startTime && task.endTime && task.endTime <= task.startTime) {
-    $("task-feedback").textContent = "Ending time must be later than starting time.";
+    $("task-feedback").textContent =
+      "Ending time must be later than starting time.";
     $("task-feedback").classList.add("visible");
     return;
   }
-  if (old) tasks = tasks.map((t) => (t.id === editingId ? task : t));
-  else tasks.push(task);
+  tasks = old
+    ? tasks.map((t) => (t.id === editingId ? task : t))
+    : [...tasks, task];
   saveTasks();
   $("task-dialog").close();
   render();
@@ -488,23 +470,29 @@ $("log-form").addEventListener("submit", (e) => {
 });
 
 /* ======================================================================
-   TASK DETAIL DIALOG — everything about one task in one place:
-   schedule, progress, a mini calendar, and (for mandatory/important
-   tasks) the same 7-day charts shown in Insights.
+   TASK DETAIL DIALOG
    ====================================================================== */
 let pendingDeleteId = null;
 function deleteTask(task) {
   pendingDeleteId = task.id;
   $("confirm-title").textContent = "Delete task?";
-  $("confirm-message").textContent = `Delete "${task.title}" and all of its logged work? This cannot be undone.`;
+  $("confirm-message").textContent =
+    `Delete "${task.title}" and all of its logged work? This cannot be undone.`;
   $("confirm-dialog").showModal();
   return false;
 }
-$("confirm-cancel").addEventListener("click", () => { pendingDeleteId = null; $("confirm-dialog").close(); });
+$("confirm-cancel").addEventListener("click", () => {
+  pendingDeleteId = null;
+  $("confirm-dialog").close();
+});
 $("confirm-accept").addEventListener("click", () => {
   if (!pendingDeleteId) return;
   tasks = tasks.filter((t) => t.id !== pendingDeleteId);
-  pendingDeleteId = null; saveTasks(); $("confirm-dialog").close(); $("detail-dialog").close(); render();
+  pendingDeleteId = null;
+  saveTasks();
+  $("confirm-dialog").close();
+  $("detail-dialog").close();
+  render();
 });
 
 function openTaskDetail(task) {
@@ -519,15 +507,14 @@ function openTaskDetail(task) {
       <div><p class="eyebrow">TASK DETAILS</p><h2>${esc(task.title)}</h2></div>
       <button type="button" class="icon-button" id="close-detail" aria-label="Close">×</button>
     </div>
-
     <div class="task-title-line" style="margin-bottom:18px">
       <span class="category-tag">${esc(task.category)}</span>
       ${task.priority !== "normal" ? `<span class="priority-tag ${task.priority === "critical" ? "critical" : ""}">${esc(task.priority.toUpperCase())}</span>` : ""}
       ${task.mandatory ? '<span class="priority-tag">MANDATORY</span>' : ""}
       ${task.important ? '<span class="priority-tag">IMPORTANT</span>' : ""}
       <span class="category-tag">${esc(task.repeat)}</span>
+      ${streakBadgeHTML(task)}
     </div>
-
     <div class="form-grid detail-grid">
       <div class="field"><span>Start date</span><strong>${esc(task.startDate || "—")}</strong></div>
       <div class="field"><span>Target ending date</span><strong>${esc(task.endDate || "No end date")}</strong></div>
@@ -538,21 +525,16 @@ function openTaskDetail(task) {
       <div class="field"><span>Daily target</span><strong>${target ? fmtMinutes(target) : "No daily target"}</strong></div>
       <div class="field"><span>Daily work capacity</span><strong>Calculated from time remaining today</strong></div>
     </div>
-
     <div class="task-target" style="margin:18px 0 6px"><span style="width:${pct}%"></span></div>
     <p class="panel-note">Today: ${fmtMinutes(actual)} logged of ${target ? fmtMinutes(target) : "no"} target.</p>
-
     <div class="overview-grid detail-metrics">
       <article class="stat-card"><span class="stat-label">7-DAY AVERAGE</span><strong>${fmtMinutes(m.avg)}</strong><span class="secondary-text">per scheduled day</span></article>
       <article class="stat-card"><span class="stat-label">CONSISTENCY</span><strong>${m.consistency === null ? "—" : m.consistency + "%"}</strong><span class="secondary-text">${m.consistency === null ? "Set a daily target to track this" : "of scheduled days met target"}</span></article>
       <article class="stat-card"><span class="stat-label">ALL-TIME LOGGED</span><strong>${fmtMinutes(m.allTime)}</strong><span class="secondary-text">since this task was created</span></article>
     </div>
-
     ${task.target ? `<p class="panel-note"><strong>Definition of done:</strong> ${esc(task.target)}</p>` : ""}
     ${task.notes ? `<p class="panel-note"><strong>Notes:</strong> ${esc(task.notes)}</p>` : ""}
-
     ${miniCalendarHTML(task)}
-
     ${
       tracked
         ? `<div class="insight-card" style="margin-top:18px">
@@ -561,14 +543,12 @@ function openTaskDetail(task) {
          </div>`
         : ""
     }
-
     <div class="dialog-actions">
       <button type="button" class="secondary-button" id="detail-log">+ Log time</button>
       <button type="button" class="secondary-button" id="detail-edit">Edit</button>
       <button type="button" class="small-action danger" id="detail-delete">Delete task</button>
     </div>
   `;
-
   $("close-detail").addEventListener("click", () => $("detail-dialog").close());
   $("detail-log").addEventListener("click", () => {
     $("detail-dialog").close();
@@ -581,23 +561,18 @@ function openTaskDetail(task) {
   $("detail-delete").addEventListener("click", () => {
     if (deleteTask(task)) $("detail-dialog").close();
   });
-
   $("detail-dialog").showModal();
   requestAnimationFrame(drawTaskCharts);
 }
 
 /* ======================================================================
    TASK LIST EVENT WIRING
-   One delegated listener handles the row-action buttons (toggle / log /
-   edit / delete). Clicking the row itself anywhere else opens the
-   detail dialog.
    ====================================================================== */
 $("task-list").addEventListener("click", (e) => {
   const row = e.target.closest("[data-id]");
   if (!row) return;
   const task = tasks.find((t) => t.id === row.dataset.id);
   if (!task) return;
-
   const btn = e.target.closest("[data-action]");
   if (btn) {
     if (btn.dataset.action === "toggle") {
@@ -612,13 +587,13 @@ $("task-list").addEventListener("click", (e) => {
     if (btn.dataset.action === "log") openLog(task);
     if (btn.dataset.action === "edit") openTaskDialog(task);
     if (btn.dataset.action === "delete") deleteTask(task);
-    return; // an action button was clicked — don't also open the detail view
+    return;
   }
   openTaskDetail(task);
 });
 
 /* ======================================================================
-   CATEGORY FILTER (sidebar)
+   CATEGORY FILTER
    ====================================================================== */
 document.querySelectorAll("[data-filter]").forEach((a) =>
   a.addEventListener("click", () => {
@@ -653,6 +628,158 @@ $("theme-toggle").textContent = document.body.classList.contains("dark-mode")
   : "Dark mode";
 
 /* ======================================================================
-   INIT
+   BACKGROUND IMAGE
    ====================================================================== */
-render();
+function applyBackground(dataUrl) {
+  if (dataUrl) {
+    document.body.style.setProperty("--bg-image", `url("${dataUrl}")`);
+    document.body.classList.add("has-bg-image");
+  } else {
+    document.body.style.removeProperty("--bg-image");
+    document.body.classList.remove("has-bg-image");
+  }
+}
+$("bg-upload-btn").addEventListener("click", () => $("bg-file").click());
+$("bg-file").addEventListener("change", (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async () => {
+    await DB.setKV("background", reader.result);
+    applyBackground(reader.result);
+  };
+  reader.readAsDataURL(file);
+});
+$("bg-clear-btn").addEventListener("click", async () => {
+  await DB.setKV("background", null);
+  applyBackground(null);
+});
+
+/* ======================================================================
+   BACKUP
+   ====================================================================== */
+$("export-btn").addEventListener("click", () => exportBackup());
+$("import-btn").addEventListener("click", () => $("import-file").click());
+$("import-file").addEventListener("change", (e) => {
+  if (e.target.files[0]) importBackup(e.target.files[0]);
+});
+
+/* ======================================================================
+   FOCUS SESSION
+   ====================================================================== */
+let focusState = {
+  running: false,
+  remainingSec: 0,
+  totalSec: 0,
+  elapsedSec: 0,
+  intervalId: null,
+  taskId: null,
+};
+function populateFocusTaskSelect() {
+  const sel = $("focus-task");
+  const scheduled = tasks.filter((t) => isScheduled(t));
+  sel.innerHTML = scheduled.length
+    ? scheduled
+        .map((t) => `<option value="${esc(t.id)}">${esc(t.title)}</option>`)
+        .join("")
+    : `<option value="">No tasks scheduled today</option>`;
+}
+function formatMMSS(totalSec) {
+  return `${pad2(Math.floor(totalSec / 60))}:${pad2(totalSec % 60)}`;
+}
+function resetFocusUI() {
+  const minutes = Number($("focus-minutes").value) || 25;
+  focusState = {
+    running: false,
+    remainingSec: minutes * 60,
+    totalSec: minutes * 60,
+    elapsedSec: 0,
+    intervalId: null,
+    taskId: null,
+  };
+  $("focus-countdown").textContent = formatMMSS(focusState.remainingSec);
+  $("focus-status").textContent = "Ready";
+  $("focus-start").disabled = false;
+  $("focus-pause").disabled = true;
+  $("focus-stop").disabled = true;
+}
+$("focus-btn").addEventListener("click", () => {
+  populateFocusTaskSelect();
+  resetFocusUI();
+  $("focus-dialog").showModal();
+});
+$("close-focus").addEventListener("click", () => {
+  pauseFocus();
+  $("focus-dialog").close();
+});
+$("focus-minutes").addEventListener("change", () => {
+  if (!focusState.running) resetFocusUI();
+});
+$("focus-start").addEventListener("click", () => {
+  if (focusState.running) return;
+  if (!focusState.totalSec) resetFocusUI();
+  focusState.taskId = $("focus-task").value;
+  focusState.running = true;
+  $("focus-status").textContent = "Focusing…";
+  $("focus-start").disabled = true;
+  $("focus-pause").disabled = false;
+  $("focus-stop").disabled = false;
+  focusState.intervalId = setInterval(() => {
+    if (focusState.remainingSec > 0) {
+      focusState.remainingSec--;
+      focusState.elapsedSec++;
+      $("focus-countdown").textContent = formatMMSS(focusState.remainingSec);
+    } else {
+      $("focus-status").textContent = "Session complete";
+      stopFocus(true);
+    }
+  }, 1000);
+});
+function pauseFocus() {
+  if (!focusState.running) return;
+  clearInterval(focusState.intervalId);
+  focusState.running = false;
+  $("focus-status").textContent = "Paused";
+  $("focus-start").disabled = false;
+  $("focus-pause").disabled = true;
+}
+$("focus-pause").addEventListener("click", pauseFocus);
+function stopFocus(completed = false) {
+  clearInterval(focusState.intervalId);
+  focusState.running = false;
+  const minutesToLog = Math.round(focusState.elapsedSec / 60);
+  if (minutesToLog > 0 && focusState.taskId) {
+    const task = tasks.find((t) => t.id === focusState.taskId);
+    if (task) {
+      task.logs = task.logs || [];
+      task.logs.push({
+        date: todayKey(),
+        minutes: minutesToLog,
+        createdAt: new Date().toISOString(),
+        source: "focus",
+      });
+      saveTasks();
+      render();
+    }
+  }
+  if (!completed) $("focus-dialog").close();
+  resetFocusUI();
+}
+$("focus-stop").addEventListener("click", () => stopFocus(false));
+
+/* ======================================================================
+   BOOT
+   ====================================================================== */
+async function boot() {
+  await migrateFromLocalStorage();
+  tasks = (await DB.getAll("tasks")) || [];
+  const storedSettings = await DB.getKV("settings", null);
+  settings =
+    storedSettings && typeof storedSettings.dailyCapacityHours === "number"
+      ? storedSettings
+      : migrateSettingsFromLocalStorage();
+  const bg = await DB.getKV("background", null);
+  applyBackground(bg);
+  render();
+}
+boot();
