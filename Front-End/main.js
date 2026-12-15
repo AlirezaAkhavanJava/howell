@@ -112,7 +112,12 @@ function totalLogs(task) {
   return (task.logs || []).reduce((n, x) => n + x.minutes, 0);
 }
 function isDoneToday(task) {
+  if (task.repeat === "daily") { const target = Number(task.targetMinutes) || 0; const logged = logsFor(task); return target > 0 ? logged >= target : logged > 0; }
   return (task.doneDates || []).includes(todayKey());
+}
+function minutesUntilMidnight(now = new Date()) {
+  const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  return Math.max(0, Math.floor((midnight - now) / 60000));
 }
 
 // "Science-based" per-task metrics over the last 7 days: how much you
@@ -188,16 +193,19 @@ function updateClock() {
   $("hours-left-caption").textContent = "Until midnight, your local time";
 }
 updateClock();
+// Keep the clock accurate without re-rendering the entire dashboard every second.
 setInterval(updateClock, 1000);
 
 /* ======================================================================
    MAIN RENDER PIPELINE
    ====================================================================== */
+function refreshIcons() { if (window.lucide) window.lucide.createIcons(); }
+
 function render() {
   const scheduled = tasks.filter((t) => isScheduled(t));
   const completed = scheduled.filter(isDoneToday).length;
   const logged = scheduled.reduce((n, t) => n + logsFor(t), 0);
-  const capacityMinutes = settings.dailyCapacityHours * 60;
+  const capacityMinutes = minutesUntilMidnight();
   const capacityRemaining = Math.max(0, capacityMinutes - logged);
 
   // Minutes already logged on tasks that are DONE today.
@@ -242,14 +250,15 @@ function render() {
   $("budget-remain-inline").textContent = fmtMinutes(capacityRemaining);
   $("budget-fill").style.width =
     `${capacityMinutes ? Math.min(100, (logged / capacityMinutes) * 100) : 0}%`;
-  $("capacity-input").value = settings.dailyCapacityHours;
-  $("rail-capacity").textContent = `${settings.dailyCapacityHours}h`;
+  $("rail-capacity").textContent = fmtMinutes(capacityMinutes);
 
   $("task-count").textContent =
     `${scheduled.length} TASK${scheduled.length === 1 ? "" : "S"}`;
   renderTasks(scheduled);
   renderUpcoming(scheduled);
   renderInsights();
+  drawTaskCharts();
+  refreshIcons();
 }
 
 /* ======================================================================
@@ -269,7 +278,7 @@ function renderTasks(list) {
         done = isDoneToday(t),
         pct = target ? Math.min(100, (actual / target) * 100) : 0;
       return `<article class="task-row ${done ? "completed" : ""}" data-id="${esc(t.id)}">
-      <button class="task-check" data-action="toggle" title="${done ? "Mark incomplete" : "Mark complete"}" aria-label="Toggle completion">${done ? "✓" : ""}</button>
+      ${t.repeat === "daily" ? '<span class="task-status-mark" aria-hidden="true"><i data-lucide="repeat"></i></span>' : `<button class="task-check" data-action="toggle" title="${done ? "Mark incomplete" : "Mark complete"}" aria-label="Toggle completion">${done ? '<i data-lucide="check"></i>' : ""}</button>`}
       <div class="task-main">
         <div class="task-title-line">
           <span class="task-title">${esc(t.title)}</span>
@@ -281,9 +290,9 @@ function renderTasks(list) {
         <div class="task-target"><span style="width:${pct}%"></span></div>
       </div>
       <div class="task-actions">
-        <button class="small-action" data-action="log">+ Log time</button>
-        <button class="small-action" data-action="edit">Edit</button>
-        <button class="small-action danger" data-action="delete">Delete</button>
+        <button class="small-action log-action" data-action="log"><i data-lucide="clock-3"></i> ${t.repeat === "daily" ? "Log hours" : "Log time"}</button>
+        <button class="small-action" data-action="edit"><i data-lucide="pencil"></i> Edit</button>
+        <button class="small-action danger" data-action="delete"><i data-lucide="trash-2"></i> Delete</button>
       </div>
     </article>`;
     })
@@ -291,70 +300,32 @@ function renderTasks(list) {
 }
 
 function renderUpcoming(list) {
-  const upcoming = list
-    .filter((t) => t.startTime && !isDoneToday(t))
-    .sort((a, b) => a.startTime.localeCompare(b.startTime))
-    .slice(0, 4);
+  const now = new Date();
+  const currentTime = `${pad2(now.getHours())}:${pad2(now.getMinutes())}`;
+  const upcoming = list.filter((t) => !isDoneToday(t)).sort((a, b) => {
+    const at = a.startTime || "99:99", bt = b.startTime || "99:99";
+    const af = at >= currentTime ? 0 : 1, bf = bt >= currentTime ? 0 : 1;
+    return af - bf || at.localeCompare(bt) || a.title.localeCompare(b.title);
+  }).slice(0, 6);
   $("upcoming-list").innerHTML = upcoming.length
-    ? upcoming
-        .map(
-          (t) =>
-            `<div class="upcoming-item"><span class="upcoming-time">${timeLabel(t.startTime)}</span><strong>${esc(t.title)}</strong></div>`,
-        )
-        .join("")
-    : '<p class="secondary-text">Nothing scheduled.</p>';
-  const deadlines = list
-    .filter((t) => t.dueDate === todayKey() && t.dueTime)
-    .sort((a, b) => a.dueTime.localeCompare(b.dueTime));
-  $("next-deadline").textContent = deadlines.length
-    ? timeLabel(deadlines[0].dueTime)
-    : "—";
-  $("next-deadline-name").textContent = deadlines.length
-    ? deadlines[0].title
-    : "No upcoming deadline today";
+    ? upcoming.map((t) => `<div class="upcoming-item"><span class="upcoming-time">${t.startTime ? timeLabel(t.startTime) : "Queue"}</span><strong>${esc(t.title)}</strong></div>`).join("")
+    : '<p class="secondary-text">All scheduled tasks are complete.</p>';
+  const deadlines = list.filter((t) => t.dueDate === todayKey() && t.dueTime).sort((a, b) => a.dueTime.localeCompare(b.dueTime));
+  $("next-deadline").textContent = deadlines.length ? timeLabel(deadlines[0].dueTime) : "—";
+  $("next-deadline-name").textContent = deadlines.length ? deadlines[0].title : "No upcoming deadline today";
 }
 
 /* ======================================================================
    CHART BUILDER — shared by the Insights section AND the task detail
    dialog, so the two never drift out of sync with each other.
    ====================================================================== */
-function taskChartHTML(t) {
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return keyFor(d);
-  });
-  const values = days.map((d) => logsFor(t, d));
-  const target = Number(t.targetMinutes) || 0;
-  const max = Math.max(target, ...values, 1);
-  const bars = values
-    .map(
-      (v, i) =>
-        `<div class="bar-column" title="${v} minutes"><i style="height:${Math.max(2, (v / max) * 76)}px"></i><small>${dateAtNoon(days[i]).toLocaleDateString(undefined, { weekday: "narrow" })}</small></div>`,
-    )
-    .join("");
-  const points = values
-    .map((v, i) => `${(i * 100) / 6},${78 - (v / max) * 65}`)
-    .join(" ");
-  const targetY = 78 - (target / max) * 65;
-  return `<div class="chart-grid">
-    <div><p class="chart-title">DAILY ACTUAL — COLUMN CHART</p><div class="bar-chart">${bars}</div><p class="chart-caption">Minutes logged each day</p></div>
-    <div><p class="chart-title">EFFORT TREND — LINE CHART</p>
-      <svg class="line-chart" viewBox="0 0 100 90" preserveAspectRatio="none" role="img" aria-label="Seven day work trend">
-        <line x1="0" y1="${targetY}" x2="100" y2="${targetY}" stroke="var(--secondary-text)" stroke-dasharray="2 2" stroke-width=".7"/>
-        <polyline points="${points}" fill="none" stroke="var(--accent-color)" stroke-width="2" vector-effect="non-scaling-stroke"/>
-        ${values.map((v, i) => `<circle cx="${(i * 100) / 6}" cy="${78 - (v / max) * 65}" r="1.8" fill="var(--accent-color)"/>`).join("")}
-      </svg>
-      <p class="chart-caption">Dashed line = daily target · actual effort can exceed target</p>
-    </div>
-  </div>`;
-}
+
 
 function renderInsights() {
-  const tracked = tasks.filter((t) => t.important || t.mandatory);
+  const tracked = tasks;
   if (!tracked.length) {
     $("insights-list").innerHTML =
-      '<div class="empty-state">Mark a task as important or mandatory to enable its 7-day performance charts.</div>';
+      '<div class="empty-state">Your 7-day charts will appear here as soon as you add tasks.</div>';
     return;
   }
   $("insights-list").innerHTML = tracked
@@ -411,6 +382,8 @@ function openTaskDialog(task) {
   editingId = task?.id || null;
   const form = $("task-form");
   form.reset();
+  $("task-feedback").textContent = "";
+  $("task-feedback").classList.remove("visible");
   $("form-title").textContent = task ? "Edit task" : "Create a task";
   form.elements.startDate.value = task?.startDate || todayKey();
   form.elements.targetMinutes.value = task?.targetMinutes ?? 120;
@@ -449,7 +422,8 @@ $("task-form").addEventListener("submit", (e) => {
   const start = fd.get("startDate"),
     end = fd.get("endDate");
   if (end && end < start) {
-    alert("Target ending date cannot be before the start date.");
+    $("task-feedback").textContent = "Target ending date cannot be before the start date.";
+    $("task-feedback").classList.add("visible");
     return;
   }
   const old = tasks.find((t) => t.id === editingId);
@@ -475,7 +449,8 @@ $("task-form").addEventListener("submit", (e) => {
     doneDates: old?.doneDates || [],
   };
   if (task.startTime && task.endTime && task.endTime <= task.startTime) {
-    alert("Ending time must be later than starting time.");
+    $("task-feedback").textContent = "Ending time must be later than starting time.";
+    $("task-feedback").classList.add("visible");
     return;
   }
   if (old) tasks = tasks.map((t) => (t.id === editingId ? task : t));
@@ -501,7 +476,7 @@ $("log-form").addEventListener("submit", (e) => {
   e.preventDefault();
   const f = e.currentTarget,
     id = f.elements.taskId.value,
-    minutes = Number(f.elements.minutes.value),
+    minutes = Math.round(Number(f.elements.hours.value) * 60),
     date = f.elements.date.value;
   const task = tasks.find((t) => t.id === id);
   if (!task) return;
@@ -517,18 +492,20 @@ $("log-form").addEventListener("submit", (e) => {
    schedule, progress, a mini calendar, and (for mandatory/important
    tasks) the same 7-day charts shown in Insights.
    ====================================================================== */
+let pendingDeleteId = null;
 function deleteTask(task) {
-  if (
-    !confirm(
-      `Delete "${task.title}"? This permanently removes all of its logged time.`,
-    )
-  )
-    return false;
-  tasks = tasks.filter((t) => t.id !== task.id);
-  saveTasks();
-  render();
-  return true;
+  pendingDeleteId = task.id;
+  $("confirm-title").textContent = "Delete task?";
+  $("confirm-message").textContent = `Delete "${task.title}" and all of its logged work? This cannot be undone.`;
+  $("confirm-dialog").showModal();
+  return false;
 }
+$("confirm-cancel").addEventListener("click", () => { pendingDeleteId = null; $("confirm-dialog").close(); });
+$("confirm-accept").addEventListener("click", () => {
+  if (!pendingDeleteId) return;
+  tasks = tasks.filter((t) => t.id !== pendingDeleteId);
+  pendingDeleteId = null; saveTasks(); $("confirm-dialog").close(); $("detail-dialog").close(); render();
+});
 
 function openTaskDetail(task) {
   const actual = logsFor(task);
@@ -559,7 +536,7 @@ function openTaskDetail(task) {
       <div class="field"><span>Due date</span><strong>${esc(task.dueDate || "—")}</strong></div>
       <div class="field"><span>Due time</span><strong>${timeLabel(task.dueTime)}</strong></div>
       <div class="field"><span>Daily target</span><strong>${target ? fmtMinutes(target) : "No daily target"}</strong></div>
-      <div class="field"><span>Daily work capacity</span><strong>${settings.dailyCapacityHours}h (shared across all tasks)</strong></div>
+      <div class="field"><span>Daily work capacity</span><strong>Calculated from time remaining today</strong></div>
     </div>
 
     <div class="task-target" style="margin:18px 0 6px"><span style="width:${pct}%"></span></div>
@@ -582,7 +559,7 @@ function openTaskDetail(task) {
            <div class="insight-head"><strong>Performance tracking</strong><span>Target ${fmtMinutes(target)}/day · 7 days</span></div>
            ${taskChartHTML(task)}
          </div>`
-        : `<p class="panel-note">Mark this task Important or Mandatory (Edit) to track its 7-day column and line charts.</p>`
+        : ""
     }
 
     <div class="dialog-actions">
@@ -606,6 +583,7 @@ function openTaskDetail(task) {
   });
 
   $("detail-dialog").showModal();
+  requestAnimationFrame(drawTaskCharts);
 }
 
 /* ======================================================================
@@ -655,18 +633,9 @@ document.querySelectorAll("[data-filter]").forEach((a) =>
     renderTasks(filtered);
     $("task-count").textContent =
       `${filtered.length} ${category.toUpperCase()} TASKS`;
+    refreshIcons();
   }),
 );
-
-/* ======================================================================
-   DAILY CAPACITY SETTING
-   ====================================================================== */
-$("capacity-input").addEventListener("change", (e) => {
-  const val = Math.min(24, Math.max(1, Number(e.target.value) || 8));
-  settings.dailyCapacityHours = val;
-  saveSettings();
-  render();
-});
 
 /* ======================================================================
    THEME TOGGLE

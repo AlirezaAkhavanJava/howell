@@ -15,15 +15,15 @@
     <div class="brand"><span class="brand-mark">T.</span><span>Taskspace</span></div>
     <nav class="navigation" aria-label="Main navigation">
       <span class="nav-label">WORKSPACE</span>
-      <a class="nav-item active" href="#overview">◫ <span>Overview</span></a>
-      <a class="nav-item" href="#today">☷ <span>Today's tasks</span></a>
-      <a class="nav-item" href="#insights">⌁ <span>Insights</span></a>
+      <a class="nav-item active" href="#overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></a>
+      <a class="nav-item" href="#today"><i data-lucide="list-checks"></i><span>Today's tasks</span></a>
+      <a class="nav-item" href="#insights"><i data-lucide="chart-no-axes-combined"></i><span>Insights</span></a>
       <span class="nav-label">ORGANIZE</span>
       <a class="nav-item" href="#today" data-filter="Work"><i class="category-dot work"></i><span>Work</span></a>
       <a class="nav-item" href="#today" data-filter="Learning"><i class="category-dot learning"></i><span>Learning</span></a>
       <a class="nav-item" href="#today" data-filter="Personal"><i class="category-dot personal"></i><span>Personal</span></a>
     </nav>
-    <button id="add-task" class="add-task-button" type="button"><span>＋</span> Add task</button>
+    <button id="add-task" class="add-task-button" type="button"><i data-lucide="plus"></i> Add task</button>
     <div class="sidebar-footer"><span>PERSONAL WORKSPACE</span><span>Version 2.1</span></div>
   </aside>
 
@@ -53,7 +53,7 @@
       <article class="stat-card"><span class="stat-label">PLANNED TASKS</span><strong id="planned-count">0</strong><span class="secondary-text" id="planned-caption">No tasks scheduled</span></article>
       <article class="stat-card"><span class="stat-label">COMPLETED</span><strong id="completed-count">0</strong><span class="secondary-text" id="completed-caption">0% completion rate</span></article>
       <article class="stat-card"><span class="stat-label">FOCUSED TODAY</span><strong id="focused-time">0m</strong><span class="secondary-text">Actual time logged today</span></article>
-      <article class="stat-card"><span class="stat-label">HOURS LEFT TODAY</span><strong id="hours-left-today">24h</strong><span class="secondary-text" id="hours-left-caption">Until midnight, your local time</span></article>
+      <article class="stat-card"><span class="stat-label">AVAILABLE TODAY</span><strong id="hours-left-today">24h</strong><span class="secondary-text" id="hours-left-caption">Until midnight, your local time</span></article>
     </section>
 
     <!-- ============== Today's overview: donut + capacity panel ============== -->
@@ -72,18 +72,12 @@
       </article>
 
       <article class="panel">
-        <div class="section-heading"><div><p class="eyebrow">CAPACITY</p><h2>Daily time budget</h2></div></div>
-        <div class="budget-number"><strong id="budget-big">8h 00m</strong><span class="secondary-text">planned work capacity</span></div>
-        <!-- Capacity is now ONE shared setting, not a per-task field, so
-             every task's numbers agree with each other. -->
-        <div class="budget-row">
-          <span>Daily capacity</span>
-          <label class="capacity-edit"><input id="capacity-input" type="number" min="1" max="24" step="0.5" value="8"> hours</label>
-        </div>
-        <div class="budget-row"><span>Logged</span><strong id="budget-used">0m</strong></div>
+        <div class="section-heading"><div><p class="eyebrow">CAPACITY</p><h2>Time remaining today</h2></div><span class="muted-label">Live calculation</span></div>
+        <div class="budget-number"><strong id="budget-big">—</strong><span class="secondary-text">available hours until midnight</span></div>
+        <div class="budget-row"><span>Time already logged</span><strong id="budget-used">0m</strong></div>
         <div class="progress-track large"><div id="budget-fill" class="progress-fill"></div></div>
-        <div class="budget-row"><span>Remaining work time</span><strong id="budget-remain-inline">8h 00m</strong></div>
-        <p class="panel-note">This is a work-time budget, not the time left until midnight. Change your daily capacity above — it applies to every task.</p>
+        <div class="budget-row"><span>Unallocated time</span><strong id="budget-remain-inline">—</strong></div>
+        <p class="panel-note">Capacity is recalculated from your local clock. Logged work is deducted from the remaining time.</p>
       </article>
     </section>
 
@@ -132,7 +126,7 @@
     </div>
     <div class="form-options"><label class="check-field"><input type="checkbox" name="mandatory"> Mandatory task</label><label class="check-field"><input type="checkbox" name="important"> Track performance charts (important)</label></div>
     <p class="form-hint">Targets are planned effort, not a pass/fail judgment. Log actual minutes each day; over-target work is retained rather than capped. Daily work capacity is now a single shared setting — edit it in the Capacity panel, not per task.</p>
-    <div class="dialog-actions"><button type="button" id="cancel-task" class="secondary-button">Cancel</button><button type="submit" class="primary-button">Save task</button></div>
+    <p class="form-feedback" id="task-feedback" role="status" aria-live="polite"></p>\n    <div class="dialog-actions"><button type="button" id="cancel-task" class="secondary-button">Cancel</button><button type="submit" class="primary-button">Save task</button></div>
   </form>
 </dialog>
 
@@ -141,9 +135,9 @@
   <form id="log-form" class="task-form">
     <div class="dialog-header"><div><p class="eyebrow">ACTUAL EFFORT</p><h2>Log work session</h2></div><button type="button" id="close-log" class="icon-button">×</button></div>
     <input type="hidden" name="taskId">
-    <label class="field">Minutes worked<input name="minutes" type="number" min="1" max="1440" value="30" required></label>
+    <label class="field">Hours worked<input name="hours" type="number" min="0.1" max="24" step="0.25" value="1" required></label>
     <label class="field">Date<input name="date" type="date" required></label>
-    <div class="dialog-actions"><button type="button" id="cancel-log" class="secondary-button">Cancel</button><button type="submit" class="primary-button">Save session</button></div>
+    <p class="form-feedback" id="log-feedback" role="status" aria-live="polite"></p>\n    <div class="dialog-actions"><button type="button" id="cancel-log" class="secondary-button">Cancel</button><button type="submit" class="primary-button">Save session</button></div>
   </form>
 </dialog>
 
@@ -154,6 +148,15 @@
   <div class="task-form" id="detail-body"></div>
 </dialog>
 
+<dialog id="confirm-dialog" class="small-dialog">
+  <div class="task-form">
+    <div class="dialog-header"><div><p class="eyebrow">CONFIRM ACTION</p><h2 id="confirm-title">Delete task?</h2></div></div>
+    <p id="confirm-message" class="secondary-text"></p>
+    <div class="dialog-actions"><button type="button" id="confirm-cancel" class="secondary-button">Cancel</button><button type="button" id="confirm-accept" class="primary-button danger-button">Delete task</button></div>
+  </div>
+</dialog>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="charts.js"></script>
 <script src="main.js"></script>
 </body>
 </html>
